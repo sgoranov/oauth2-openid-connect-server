@@ -1,6 +1,6 @@
 # OpenID Connect examples
 
-These examples demonstrate this package with PHP 8.2+, OAuth2 Server 9 and Slim 4. They use in-memory repositories and hard-coded demo credentials, so they are for local development only. Do not use the repository implementations or credentials in production.
+These examples demonstrate this package with PHP 8.4.1+, OAuth2 Server 9 and Slim 4. They use in-memory repositories and hard-coded demo credentials, so they are for local development only. Do not use the repository implementations or credentials in production.
 
 ## Installation
 
