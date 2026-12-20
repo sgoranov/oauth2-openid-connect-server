@@ -11,7 +11,7 @@ This is a fork maintained by [Simeon Goranov](https://github.com/sgoranov), base
 
 This fork continues that work for modern applications by:
 
-- requiring PHP 8.4 or later;
+- requiring PHP 8.4.1 or later;
 - targeting OAuth2 Server 9 and `lcobucci/jwt` 5.7;
 - **resolving the ID-token issuer explicitly instead of trusting the incoming `Host` header;**
 - **propagating authorization-request nonces into signed ID tokens for authorization-code flows;**
@@ -23,7 +23,7 @@ These updates include breaking changes from the original package, particularly t
 
 ## Requirements
 
-- PHP 8.4 or later
+- PHP 8.4.1 or later
 - [`league/oauth2-server`](https://github.com/thephpleague/oauth2-server) 9.0.1 or later
 - [`lcobucci/jwt`](https://github.com/lcobucci/jwt) 5.7 or later
 

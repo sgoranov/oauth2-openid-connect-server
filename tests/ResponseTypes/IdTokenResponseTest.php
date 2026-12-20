@@ -25,57 +25,37 @@ class IdTokenResponseTest extends TestCase
 {
     private const ISSUER = 'https://issuer.example.com';
 
-    /**
-     * @dataProvider provideCryptKeys
-     */
-    public function testGeneratesDefaultHttpResponse($privateKey)
+    #[DataProvider('provideCryptKeys')]
+    public function testGeneratesDefaultHttpResponse(CryptKey $privateKey): void
     {
         $responseType = $this->createIdTokenResponse();
         $response = $this->processResponseType($responseType, $privateKey);
 
-        self::assertInstanceOf(ResponseInterface::class, $response);
-        self::assertEquals(200, $response->getStatusCode());
-        self::assertEquals('no-cache', $response->getHeader('pragma')[0]);
-        self::assertEquals('no-store', $response->getHeader('cache-control')[0]);
-        self::assertEquals('application/json; charset=UTF-8', $response->getHeader('content-type')[0]);
-
-        $response->getBody()->rewind();
-        $json = json_decode($response->getBody()->getContents());
-        self::assertEquals('Bearer', $json->token_type);
+        $this->assertJsonResponseHeaders($response);
+        $json = $this->decodeResponse($response);
+        self::assertSame('Bearer', $json->token_type);
         self::assertObjectHasProperty('expires_in', $json);
         self::assertObjectHasProperty('access_token', $json);
         self::assertObjectHasProperty('refresh_token', $json);
     }
 
-    /**
-     * @dataProvider provideCryptKeys
-     */
-    public function testOpenIDConnectHttpResponse($privateKey)
+    #[DataProvider('provideCryptKeys')]
+    public function testOpenIDConnectHttpResponse(CryptKey $privateKey): void
     {
         $responseType = $this->createIdTokenResponse();
         $response = $this->processResponseType($responseType, $privateKey, ['openid']);
 
-        self::assertInstanceOf(ResponseInterface::class, $response);
-        self::assertEquals(200, $response->getStatusCode());
-        self::assertEquals('no-cache', $response->getHeader('pragma')[0]);
-        self::assertEquals('no-store', $response->getHeader('cache-control')[0]);
-        self::assertEquals('application/json; charset=UTF-8', $response->getHeader('content-type')[0]);
-
-        $response->getBody()->rewind();
-        $json = json_decode($response->getBody()->getContents());
-        self::assertEquals('Bearer', $json->token_type);
+        $this->assertJsonResponseHeaders($response);
+        $json = $this->decodeResponse($response);
+        self::assertSame('Bearer', $json->token_type);
         self::assertObjectHasProperty('expires_in', $json);
         self::assertObjectHasProperty('access_token', $json);
         self::assertObjectHasProperty('refresh_token', $json);
         self::assertObjectHasProperty('id_token', $json);
     }
 
-    // test additional claims
-    // test fails without claimsetinterface
-    /**
-     * @dataProvider provideCryptKeys
-     */
-    public function testThrowsRuntimeExceptionWhenMissingClaimSetInterface($privateKey)
+    #[DataProvider('provideCryptKeys')]
+    public function testThrowsRuntimeExceptionWhenMissingClaimSetInterface(CryptKey $privateKey): void
     {
         $this->expectException(\RuntimeException::class);
 
@@ -85,14 +65,10 @@ class IdTokenResponseTest extends TestCase
             new StaticIssuerResolver(self::ISSUER)
         );
         $this->processResponseType($responseType, $privateKey, ['openid']);
-        self::fail('Exception should have been thrown');
     }
 
-    // test fails without identityinterface
-    /**
-     * @dataProvider provideCryptKeys
-     */
-    public function testThrowsRuntimeExceptionWhenMissingIdentifierSetInterface($privateKey)
+    #[DataProvider('provideCryptKeys')]
+    public function testThrowsRuntimeExceptionWhenMissingIdentifierSetInterface(CryptKey $privateKey): void
     {
         $this->expectException(\RuntimeException::class);
         $responseType = new IdTokenResponse(
@@ -101,28 +77,19 @@ class IdTokenResponseTest extends TestCase
             new StaticIssuerResolver(self::ISSUER)
         );
         $this->processResponseType($responseType, $privateKey, ['openid']);
-        self::fail('Exception should have been thrown');
     }
 
-    /**
-     * @dataProvider provideCryptKeys
-     */
-    public function testClaimsGetExtractedFromUserEntity($privateKey)
+    #[DataProvider('provideCryptKeys')]
+    public function testClaimsGetExtractedFromUserEntity(CryptKey $privateKey): void
     {
         $responseType = $this->createIdTokenResponse();
         $responseType->setNonce('nonce-value');
         $response = $this->processResponseType($responseType, $privateKey, ['openid', 'email']);
 
-        self::assertInstanceOf(ResponseInterface::class, $response);
-        self::assertEquals(200, $response->getStatusCode());
-        self::assertEquals('no-cache', $response->getHeader('pragma')[0]);
-        self::assertEquals('no-store', $response->getHeader('cache-control')[0]);
-        self::assertEquals('application/json; charset=UTF-8', $response->getHeader('content-type')[0]);
+        $this->assertJsonResponseHeaders($response);
+        $json = $this->decodeResponse($response);
 
-        $response->getBody()->rewind();
-        $json = json_decode($response->getBody()->getContents(),false);
-
-        self::assertEquals('Bearer', $json->token_type);
+        self::assertSame('Bearer', $json->token_type);
         self::assertObjectHasProperty('expires_in', $json);
         self::assertObjectHasProperty('access_token', $json);
         self::assertObjectHasProperty('refresh_token', $json);
@@ -330,6 +297,14 @@ KEY
         return new CryptKey('file://' . __DIR__ . '/../Stubs/private.key');
     }
 
+    private function assertJsonResponseHeaders(ResponseInterface $response): void
+    {
+        self::assertSame(200, $response->getStatusCode());
+        self::assertSame('no-cache', $response->getHeaderLine('pragma'));
+        self::assertSame('no-store', $response->getHeaderLine('cache-control'));
+        self::assertSame('application/json; charset=UTF-8', $response->getHeaderLine('content-type'));
+    }
+
     private function decodeResponse(ResponseInterface $response): object
     {
         $response->getBody()->rewind();
@@ -347,11 +322,11 @@ KEY
     }
 
     private function processResponseType(
-        $responseType,
-        $privateKey,
+        IdTokenResponse $responseType,
+        CryptKey $privateKey,
         array $scopeNames = ['basic'],
         ?string $userIdentifier = '123'
-    ) {
+    ): ResponseInterface {
         $responseType->setPrivateKey($privateKey);
 
         $responseType->setEncryptionKey(base64_encode(random_bytes(36)));

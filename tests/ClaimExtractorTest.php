@@ -4,11 +4,10 @@ namespace OpenIDConnectServer\Test;
 use OpenIDConnectServer\ClaimExtractor;
 use OpenIDConnectServer\Entities\ClaimSetEntity;
 use PHPUnit\Framework\TestCase;
-use OpenIDConnectServer\Exception\InvalidArgumentException;
 
 class ClaimExtractorTest extends TestCase
 {
-    public function testDefaultClaimSetsExist()
+    public function testDefaultClaimSetsExist(): void
     {
         $extractor = new ClaimExtractor();
         self::assertTrue($extractor->hasClaimSet('profile'));
@@ -17,21 +16,14 @@ class ClaimExtractorTest extends TestCase
         self::assertTrue($extractor->hasClaimSet('phone'));
     }
 
-    public function testCanAddCustomClaimSet()
+    public function testCanAddCustomClaimSet(): void
     {
         $claims = new ClaimSetEntity('custom', ['custom_claim']);
         $extractor = new ClaimExtractor([$claims]);
         self::assertTrue($extractor->hasClaimSet('custom'));
 
         $result = $extractor->extract(['custom'], ['custom_claim' => 'test']);
-        self::assertEquals($result['custom_claim'], 'test');
-    }
-
-    public function testCanNotOverrideDefaultScope()
-    {
-        $this->expectException(InvalidArgumentException::class);
-        $claims = new ClaimSetEntity('profile', ['custom_claim']);
-        $extractor = new ClaimExtractor([$claims]);
+        self::assertSame('test', $result['custom_claim']);
     }
 
     public function testOverridingDefaultScopeThrowsStandardInvalidArgumentException(): void
@@ -40,16 +32,16 @@ class ClaimExtractorTest extends TestCase
         new ClaimExtractor([new ClaimSetEntity('profile', ['custom_claim'])]);
     }
 
-    public function testCanGetClaimSet()
+    public function testCanGetClaimSet(): void
     {
         $extractor = new ClaimExtractor();
         $claimset = $extractor->getClaimSet('profile');
-        self::assertEquals($claimset->getScope(), 'profile');
+        self::assertSame('profile', $claimset->getScope());
         $claimset = $extractor->getClaimSet('unknown');
         self::assertNull($claimset);
     }
 
-    public function testExtract()
+    public function testExtract(): void
     {
         $extractor = new ClaimExtractor();
         // no result
@@ -58,7 +50,7 @@ class ClaimExtractorTest extends TestCase
 
         // result
         $result = $extractor->extract(['profile'], ['name' => 'Steve']);
-        self::assertEquals($result['name'], 'Steve');
+        self::assertSame('Steve', $result['name']);
 
         // no result
         $result = $extractor->extract(['profile'], ['invalid' => 'Steve']);

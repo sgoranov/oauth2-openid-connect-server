@@ -284,15 +284,7 @@ class AuthCodeGrantTest extends TestCase
     public function testNonceIsNotExposedInAuthorizationRedirect(): void
     {
         $nonce = 'secret-nonce-value';
-        $authorizationRequest = $this->grant->validateAuthorizationRequest(
-            $this->authorizationServerRequest(['nonce' => $nonce, 'state' => 'abc'])
-        );
-        $authorizationRequest->setUser(new UserEntity());
-        $authorizationRequest->setAuthorizationApproved(true);
-
-        $location = $this->grant->completeAuthorizationRequest($authorizationRequest)
-            ->generateHttpResponse(new Response())
-            ->getHeaderLine('Location');
+        $location = $this->approvedRedirectLocation($this->grant, ['nonce' => $nonce, 'state' => 'abc']);
         parse_str((string) parse_url($location, PHP_URL_QUERY), $redirectParams);
 
         self::assertStringStartsWith(self::REDIRECT_URI, $location);
@@ -344,16 +336,10 @@ class AuthCodeGrantTest extends TestCase
 
     public function testStateAndNonceAreHandledIndependently(): void
     {
-        $authorizationRequest = $this->grant->validateAuthorizationRequest(
-            $this->authorizationServerRequest(['nonce' => 'the-nonce', 'state' => 'the-state'])
+        $redirectParams = $this->approvedRedirectParams(
+            $this->grant,
+            ['nonce' => 'the-nonce', 'state' => 'the-state']
         );
-        $authorizationRequest->setUser(new UserEntity());
-        $authorizationRequest->setAuthorizationApproved(true);
-
-        $location = $this->grant->completeAuthorizationRequest($authorizationRequest)
-            ->generateHttpResponse(new Response())
-            ->getHeaderLine('Location');
-        parse_str((string) parse_url($location, PHP_URL_QUERY), $redirectParams);
 
         self::assertSame('the-state', $redirectParams['state']);
 
@@ -364,8 +350,7 @@ class AuthCodeGrantTest extends TestCase
 
     public function testNonceSurvivesPkceFlow(): void
     {
-        $codeVerifier = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
-        $codeChallenge = rtrim(strtr(base64_encode(hash('sha256', $codeVerifier, true)), '+/', '-_'), '=');
+        [$codeVerifier, $codeChallenge] = $this->pkcePair();
 
         $code = $this->authorizeAndGetCode([
             'nonce' => 'pkce-nonce',
@@ -382,8 +367,7 @@ class AuthCodeGrantTest extends TestCase
 
     public function testNonceIsNotIssuedWhenPkceVerificationFails(): void
     {
-        $codeVerifier = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
-        $codeChallenge = rtrim(strtr(base64_encode(hash('sha256', $codeVerifier, true)), '+/', '-_'), '=');
+        [, $codeChallenge] = $this->pkcePair();
 
         $code = $this->authorizeAndGetCode([
             'nonce' => 'pkce-nonce',
@@ -409,9 +393,10 @@ class AuthCodeGrantTest extends TestCase
     public function testNonceIsNotStoredInAuthorizationCodeWithoutOpenidScope(): void
     {
         $code = $this->authorizeAndGetCode(['nonce' => 'oauth-only-nonce', 'scope' => 'email']);
+        $decrypted = $this->crypt()->decrypt($code);
 
-        self::assertStringNotContainsString('oauth-only-nonce', $this->crypt()->decrypt($code));
-        $payload = json_decode($this->crypt()->decrypt($code), true);
+        self::assertStringNotContainsString('oauth-only-nonce', $decrypted);
+        $payload = json_decode($decrypted, true);
         self::assertNull($payload['nonce']);
         self::assertSame(['email'], $payload['scopes']);
     }
@@ -551,21 +536,15 @@ class AuthCodeGrantTest extends TestCase
 
     public function testDeniedAuthorizationRedirectsWithAccessDeniedAndState(): void
     {
-        $authorizationRequest = $this->grant->validateAuthorizationRequest(
-            $this->authorizationServerRequest(['nonce' => 'denied-nonce', 'state' => 'denied-state'])
+        $response = $this->deniedAuthorizationResponse(
+            $this->grant,
+            ['nonce' => 'denied-nonce', 'state' => 'denied-state']
         );
-        $authorizationRequest->setUser(new UserEntity());
-        $authorizationRequest->setAuthorizationApproved(false);
 
-        try {
-            $this->grant->completeAuthorizationRequest($authorizationRequest);
-            self::fail('Expected access_denied exception');
-        } catch (OAuthServerException $exception) {
-            self::assertSame('access_denied', $exception->getErrorType());
-            $location = $exception->generateHttpResponse(new Response())->getHeaderLine('Location');
-            self::assertStringContainsString('state=denied-state', $location);
-            self::assertStringNotContainsString('denied-nonce', $location);
-        }
+        self::assertSame('access_denied', $response['error']);
+        self::assertSame(302, $response['status']);
+        self::assertStringContainsString('state=denied-state', $response['location']);
+        self::assertStringNotContainsString('denied-nonce', $response['location']);
     }
 
     public function testCompletingAuthorizationWithoutUserThrows(): void
@@ -619,7 +598,7 @@ class AuthCodeGrantTest extends TestCase
      * The tests below fail when League changes the original, so the copy can be brought back in sync.
      */
     private const LEAGUE_COMPLETE_AUTHORIZATION_REQUEST_SHA256 =
-        'dfd2db50b79ec38e90e24b16e25248af4b6521cbce6180574a771fadd1448c05'; // league/oauth2-server 9.4.1
+        'dfd2db50b79ec38e90e24b16e25248af4b6521cbce6180574a771fadd1448c05'; // league/oauth2-server 9.5.0
 
     public function testLeagueCompleteAuthorizationRequestIsUnchangedSinceCopy(): void
     {
@@ -700,10 +679,10 @@ class AuthCodeGrantTest extends TestCase
         $client->setIdentifier(self::CLIENT_ID);
         $client->setRedirectUri(self::REDIRECT_URI);
 
-        $clientRepository = $this->createMock(ClientRepositoryInterface::class);
+        $clientRepository = $this->createStub(ClientRepositoryInterface::class);
         $clientRepository->method('getClientEntity')->willReturn($client);
 
-        $scopeRepository = $this->createMock(ScopeRepositoryInterface::class);
+        $scopeRepository = $this->createStub(ScopeRepositoryInterface::class);
         $scopeRepository->method('getScopeEntityByIdentifier')->willReturnCallback(
             static function (string $identifier): ?ScopeEntity {
                 if (!in_array($identifier, ['openid', 'email'], true)) {
@@ -720,16 +699,16 @@ class AuthCodeGrantTest extends TestCase
             $finalizeScopes ?? static fn (array $scopes): array => $scopes
         );
 
-        $authCodeRepository = $this->createMock(AuthCodeRepositoryInterface::class);
+        $authCodeRepository = $this->createStub(AuthCodeRepositoryInterface::class);
         $authCodeRepository->method('getNewAuthCode')->willReturnCallback(
             static fn (): AuthCodeEntity => new AuthCodeEntity()
         );
         $authCodeRepository->method('isAuthCodeRevoked')->willReturn(false);
 
-        $refreshTokenRepository = $this->createMock(RefreshTokenRepositoryInterface::class);
+        $refreshTokenRepository = $this->createStub(RefreshTokenRepositoryInterface::class);
         $refreshTokenRepository->method('getNewRefreshToken')->willReturn(null);
 
-        $accessTokenRepository = $this->createMock(AccessTokenRepositoryInterface::class);
+        $accessTokenRepository = $this->createStub(AccessTokenRepositoryInterface::class);
         $accessTokenRepository->method('getNewToken')->willReturnCallback(
             static function (
                 ClientEntityInterface $clientEntity,
@@ -763,15 +742,20 @@ class AuthCodeGrantTest extends TestCase
         return $grant;
     }
 
-    private function approvedRedirectParams(LeagueAuthCodeGrant $grant, array $queryParams): array
+    private function approvedRedirectLocation(LeagueAuthCodeGrant $grant, array $queryParams): string
     {
         $authorizationRequest = $grant->validateAuthorizationRequest($this->authorizationServerRequest($queryParams));
         $authorizationRequest->setUser(new UserEntity());
         $authorizationRequest->setAuthorizationApproved(true);
 
-        $location = $grant->completeAuthorizationRequest($authorizationRequest)
+        return $grant->completeAuthorizationRequest($authorizationRequest)
             ->generateHttpResponse(new Response())
             ->getHeaderLine('Location');
+    }
+
+    private function approvedRedirectParams(LeagueAuthCodeGrant $grant, array $queryParams): array
+    {
+        $location = $this->approvedRedirectLocation($grant, $queryParams);
         parse_str((string) parse_url($location, PHP_URL_QUERY), $redirectParams);
 
         return $redirectParams;
@@ -815,6 +799,15 @@ class AuthCodeGrantTest extends TestCase
             'client_id' => self::CLIENT_ID,
             'scope' => 'openid',
         ]);
+    }
+
+    /** @return array{string, string} */
+    private function pkcePair(): array
+    {
+        $verifier = rtrim(strtr(base64_encode(random_bytes(48)), '+/', '-_'), '=');
+        $challenge = rtrim(strtr(base64_encode(hash('sha256', $verifier, true)), '+/', '-_'), '=');
+
+        return [$verifier, $challenge];
     }
 
     private function authorizeAndGetCode(array $queryParams = []): string

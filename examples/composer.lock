@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "f5ad6e1e6712a52cd8018f2141ccb159",
+    "content-hash": "21e7876857e7eaa9950afb55630de2ad",
     "packages": [
         {
             "name": "defuse/php-encryption",
@@ -1113,19 +1113,19 @@
             "dist": {
                 "type": "path",
                 "url": "..",
-                "reference": "3b54891c73e46e2f214d021adc2693a07d89e89c"
+                "reference": "b48e14e359753e591304ee78ba955462fefd846d"
             },
             "require": {
                 "lcobucci/jwt": "^5.7",
                 "league/oauth2-server": "^9.0.1",
-                "php": "^8.4"
+                "php": "^8.4.1"
             },
             "conflict": {
                 "steverhoades/oauth2-openid-connect-server": "*"
             },
             "require-dev": {
                 "laminas/laminas-diactoros": "^1.3.2 || ^3.3",
-                "phpunit/phpunit": "^10.5"
+                "phpunit/phpunit": "^13.5"
             },
             "type": "library",
             "autoload": {
@@ -1369,8 +1369,8 @@
     "prefer-stable": false,
     "prefer-lowest": false,
     "platform": {
-        "php": "^8.4"
+        "php": "^8.4.1"
     },
     "platform-dev": {},
-    "plugin-api-version": "2.9.0"
+    "plugin-api-version": "2.11.0"
 }
