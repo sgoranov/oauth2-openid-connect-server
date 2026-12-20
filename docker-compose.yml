@@ -1,6 +1,6 @@
 services:
   php:
-    image: composer:2.8
+    image: composer:2
     working_dir: /app
     entrypoint: []
     volumes:
