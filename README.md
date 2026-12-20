@@ -12,7 +12,7 @@ This is a fork maintained by [Simeon Goranov](https://github.com/sgoranov), base
 This fork continues that work for modern applications by:
 
 - requiring PHP 8.4.1 or later;
-- targeting OAuth2 Server 9 and `lcobucci/jwt` 5.7;
+- targeting OAuth2 Server 9.5.0 and `lcobucci/jwt` 5.7;
 - **resolving the ID-token issuer explicitly instead of trusting the incoming `Host` header;**
 - **propagating authorization-request nonces into signed ID tokens for authorization-code flows;**
 - **returning the granted `scope` in every token response, as RFC 6749 requires when it differs from the requested scope;**
@@ -21,10 +21,26 @@ This fork continues that work for modern applications by:
 
 These updates include breaking changes from the original package, particularly the `IdTokenResponse` constructor and supported dependency versions. See [Migrating from steverhoades/oauth2-openid-connect-server](#migrating-from-steverhoadesoauth2-openid-connect-server).
 
+## What this package adds on top of `league/oauth2-server`
+
+This library plugs into League's OAuth 2.0 server and leaves the OAuth 2.0 protocol and repository plumbing to League. It adds the OpenID Connect pieces around it:
+
+- **Signed ID tokens** (`IdTokenResponse`): extends League's `BearerTokenResponse` to issue an RS256 `id_token` with `lcobucci/jwt` whenever the access token belongs to a user and carries the `openid` scope. The ID token contains `iss`, `sub`, `aud`, `iat`, `exp`, the user claims released by the granted scopes, and the authorization request's `nonce` when present. It supports an optional `kid` header and is omitted for tokens without a user, such as `client_credentials` tokens.
+- **Granted scope in every response**: adds `scope` to every token response from `IdTokenResponse`, as RFC 6749 §5.1 requires when granted scopes differ from requested scopes. This also explains why a response has no `id_token` when `openid` was not granted.
+- **Explicit issuer resolution**: takes the `iss` claim from `IssuerResolverInterface` instead of the incoming `Host` header. Use `StaticIssuerResolver` for a single issuer or implement the interface to resolve an issuer from trusted access-token context for multiple tenants.
+- **Scope-based claim extraction** (`ClaimExtractor`): maps standard OpenID Connect scopes (`profile`, `email`, `address`, `phone`) and custom `ClaimSetEntity` definitions to user claims, releasing only the claims for scopes granted on the access token. The standard scopes are protected from redefinition.
+- **Authorization-code nonce support** (`Grant\AuthCodeGrant`): preserves the `nonce` authorization parameter through the encrypted authorization code and adds it to the issued ID token after League validates the client, redirect URI, and PKCE. Nonces are handled only for requests with the `openid` scope; plain OAuth requests ignore the parameter. Invalid OpenID nonces (non-string, longer than 255 bytes, or invalid UTF-8) are rejected with `invalid_request` redirected to the client with its `state`.
+
+User entities must implement League's `UserEntityInterface` and this package's `ClaimSetInterface`. If the identity provider returns no user for an access token, token exchange fails with `invalid_grant`; an entity missing either interface causes a `RuntimeException`.
+
+The authorization-code grant mirrors League's `completeAuthorizationRequest()` so it can add the nonce to the authorization-code payload. The League dependency is pinned to `9.5.0`, and the test suite verifies that League's method has not changed and that the generated payloads match apart from the nonce; upgrading League requires re-syncing the copy. All other grants, PKCE validation, token lifecycle, and error handling remain League's.
+
+This package does not implement an OpenID Connect discovery document, JWKS endpoint, UserInfo endpoint, or implicit-flow ID tokens.
+
 ## Requirements
 
 - PHP 8.4.1 or later
-- [`league/oauth2-server`](https://github.com/thephpleague/oauth2-server) 9.0.1 or later
+- [`league/oauth2-server`](https://github.com/thephpleague/oauth2-server) 9.5.0, pinned exactly; upgrades must be deliberate and re-checked against `Grant\AuthCodeGrant::completeAuthorizationRequest()`
 - [`lcobucci/jwt`](https://github.com/lcobucci/jwt) 5.7 or later
 
 ## Install

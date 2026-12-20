@@ -1113,18 +1113,18 @@
             "dist": {
                 "type": "path",
                 "url": "..",
-                "reference": "b48e14e359753e591304ee78ba955462fefd846d"
+                "reference": "491b058ec5abe2d0b9de6e5c8592782036690136"
             },
             "require": {
                 "lcobucci/jwt": "^5.7",
-                "league/oauth2-server": "^9.0.1",
+                "league/oauth2-server": "9.5.0",
                 "php": "^8.4.1"
             },
             "conflict": {
                 "steverhoades/oauth2-openid-connect-server": "*"
             },
             "require-dev": {
-                "laminas/laminas-diactoros": "^1.3.2 || ^3.3",
+                "laminas/laminas-diactoros": "^3.3",
                 "phpunit/phpunit": "^13.5"
             },
             "type": "library",

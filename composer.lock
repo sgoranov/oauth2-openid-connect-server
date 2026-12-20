@@ -4,7 +4,7 @@
         "Read more about it at https://getcomposer.org/doc/01-basic-usage.md#installing-dependencies",
         "This file is @generated automatically"
     ],
-    "content-hash": "10fa6fb046ce65e38a39909b430b3930",
+    "content-hash": "bc9751df827bc68d9b323ded70b16f04",
     "packages": [
         {
             "name": "defuse/php-encryption",
